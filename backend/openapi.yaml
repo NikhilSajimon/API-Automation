@@ -1,0 +1,573 @@
+openapi: 3.0.3
+info:
+  title: Flight Booking API
+  version: "1.0.0"
+  description: |
+    OpenAPI definition for the Flight Booking demo service.
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: Invalid credentials
+    User:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: string
+          example: user-001
+        name:
+          type: string
+          example: Alice Johnson
+        email:
+          type: string
+          format: email
+          example: alice@example.com
+        role:
+          type: string
+          enum: [user, admin]
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: JWT valid for 24 hours
+        user:
+          $ref: '#/components/schemas/User'
+    Flight:
+      type: object
+      required:
+        [id, airline, flight_number, from, from_code, to, to_code, departure, arrival, duration, price, class, available_seats, total_seats]
+      properties:
+        id:
+          type: string
+          example: FL-001
+        airline:
+          type: string
+          example: SkyWings
+        flight_number:
+          type: string
+          example: SW101
+        from:
+          type: string
+          example: New York (JFK)
+        from_code:
+          type: string
+          example: JFK
+        to:
+          type: string
+          example: Los Angeles (LAX)
+        to_code:
+          type: string
+          example: LAX
+        departure:
+          type: string
+          format: date-time
+          example: 2026-04-10T08:00:00Z
+        arrival:
+          type: string
+          format: date-time
+          example: 2026-04-10T11:30:00Z
+        duration:
+          type: string
+          example: 5h 30m
+        price:
+          type: number
+          format: float
+          example: 249
+        class:
+          type: string
+          enum: [Economy, Business]
+        available_seats:
+          type: integer
+          example: 48
+        total_seats:
+          type: integer
+          example: 180
+    FlightSearchResult:
+      allOf:
+        - $ref: '#/components/schemas/Flight'
+        - type: object
+          properties:
+            available:
+              type: boolean
+              description: Indicates whether seats are available for requested passengers count
+    Passenger:
+      type: object
+      required: [first_name, last_name, dob, passport]
+      properties:
+        first_name:
+          type: string
+          example: Jane
+        last_name:
+          type: string
+          example: Doe
+        dob:
+          type: string
+          format: date
+          example: 1995-02-14
+        passport:
+          type: string
+          example: AB123456
+    Contact:
+      type: object
+      required: [email, phone]
+      properties:
+        email:
+          type: string
+          format: email
+          example: jane.doe@example.com
+        phone:
+          type: string
+          example: "+1 555 0100"
+    Booking:
+      type: object
+      required:
+        [id, user_id, flight_id, flight, passengers, contact, total_price, status, payment_status, created_at]
+      properties:
+        id:
+          type: string
+          example: BK-1A2B3C4D
+        user_id:
+          type: string
+          example: user-001
+        flight_id:
+          type: string
+          example: FL-001
+        flight:
+          $ref: '#/components/schemas/Flight'
+        passengers:
+          type: array
+          items: { $ref: '#/components/schemas/Passenger' }
+        contact:
+          $ref: '#/components/schemas/Contact'
+        total_price:
+          type: number
+          example: 498
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled]
+        payment_status:
+          type: string
+          enum: [unpaid, paid, refunded]
+        payment_id:
+          type: string
+          nullable: true
+          example: PAY-9F8E7D6C
+        created_at:
+          type: string
+          format: date-time
+    Payment:
+      type: object
+      required:
+        [id, booking_id, user_id, amount, currency, card_last4, status, processed_at]
+      properties:
+        id:
+          type: string
+          example: PAY-9F8E7D6C
+        booking_id:
+          type: string
+          example: BK-1A2B3C4D
+        user_id:
+          type: string
+          example: user-001
+        amount:
+          type: number
+          example: 498
+        currency:
+          type: string
+          example: USD
+        card_last4:
+          type: string
+          example: "4242"
+        status:
+          type: string
+          enum: [success]
+        processed_at:
+          type: string
+          format: date-time
+    BookingListResponse:
+      type: object
+      properties:
+        bookings:
+          type: array
+          items: { $ref: '#/components/schemas/Booking' }
+        count:
+          type: integer
+          example: 2
+    FlightListResponse:
+      type: object
+      properties:
+        flights:
+          type: array
+          items: { $ref: '#/components/schemas/Flight' }
+        count:
+          type: integer
+          example: 24
+    FlightSearchResponse:
+      type: object
+      properties:
+        flights:
+          type: array
+          items: { $ref: '#/components/schemas/FlightSearchResult' }
+        count:
+          type: integer
+          example: 6
+    BookingCancelResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Booking cancelled
+        booking:
+          $ref: '#/components/schemas/Booking'
+    PaymentWithBookingResponse:
+      type: object
+      properties:
+        payment:
+          $ref: '#/components/schemas/Payment'
+        booking:
+          $ref: '#/components/schemas/Booking'
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      tags: [System]
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+                  service:
+                    type: string
+                    example: Flight Booking API
+  /api/auth/register:
+    post:
+      summary: Register a new user
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: Alice Johnson }
+                email: { type: string, format: email, example: alice@example.com }
+                password: { type: string, format: password, example: password123 }
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Missing fields
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500':
+          description: Server error
+  /api/auth/login:
+    post:
+      summary: Log in
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Missing credentials
+        '401':
+          description: Invalid credentials
+        '500':
+          description: Server error
+  /api/auth/me:
+    get:
+      summary: Get current user
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized
+        '404':
+          description: User not found
+  /api/flights/search:
+    get:
+      summary: Search flights
+      tags: [Flights]
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string }
+          description: Origin code or city (e.g., JFK)
+        - in: query
+          name: to
+          schema: { type: string }
+          description: Destination code or city (e.g., LAX)
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+          description: Departure date (YYYY-MM-DD)
+        - in: query
+          name: passengers
+          schema: { type: integer, minimum: 1, default: 1 }
+          description: Number of passengers
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlightSearchResponse'
+  /api/flights:
+    get:
+      summary: List all flights
+      tags: [Flights]
+      responses:
+        '200':
+          description: Flights list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlightListResponse'
+  /api/flights/{id}:
+    get:
+      summary: Get flight by ID
+      tags: [Flights]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Flight found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flight'
+        '404':
+          description: Flight not found
+  /api/bookings:
+    post:
+      summary: Create a booking
+      tags: [Bookings]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [flight_id, passengers, contact]
+              properties:
+                flight_id:
+                  type: string
+                  example: FL-001
+                passengers:
+                  type: array
+                  items: { $ref: '#/components/schemas/Passenger' }
+                contact:
+                  $ref: '#/components/schemas/Contact'
+      responses:
+        '201':
+          description: Booking created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: Validation error
+        '404':
+          description: Flight not found
+        '409':
+          description: Not enough seats
+    get:
+      summary: List current user's bookings
+      tags: [Bookings]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User bookings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingListResponse'
+  /api/bookings/all:
+    get:
+      summary: List all bookings (admin)
+      tags: [Bookings]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: All bookings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingListResponse'
+        '403':
+          description: Forbidden (non-admin)
+  /api/bookings/{id}:
+    get:
+      summary: Get booking by ID
+      tags: [Bookings]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Booking found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '403':
+          description: Forbidden
+        '404':
+          description: Booking not found
+    delete:
+      summary: Cancel a booking
+      tags: [Bookings]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Booking cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCancelResponse'
+        '403':
+          description: Forbidden
+        '404':
+          description: Booking not found
+        '400':
+          description: Already cancelled
+  /api/payments:
+    post:
+      summary: Process a payment
+      tags: [Payments]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booking_id, card_number, card_holder, expiry, cvv]
+              properties:
+                booking_id:
+                  type: string
+                  example: BK-1A2B3C4D
+                card_number:
+                  type: string
+                  example: 4242 4242 4242 4242
+                card_holder:
+                  type: string
+                  example: Jane Doe
+                expiry:
+                  type: string
+                  example: 12/28
+                cvv:
+                  type: string
+                  example: "123"
+      responses:
+        '201':
+          description: Payment processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentWithBookingResponse'
+        '400':
+          description: Invalid state (already paid or cancelled)
+        '403':
+          description: Forbidden
+        '404':
+          description: Booking not found
+        '422':
+          description: Card validation failed
+  /api/payments/{id}:
+    get:
+      summary: Get payment by ID
+      tags: [Payments]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Payment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '403':
+          description: Forbidden
+        '404':
+          description: Payment not found

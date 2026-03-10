@@ -1,0 +1,16 @@
+{
+    "name": "flight-booking-app",
+    "version": "1.0.0",
+    "description": "Simple flight booking application for API automation testing",
+    "scripts": {
+        "backend": "cd backend && node server.js",
+        "frontend": "cd frontend && npx vite",
+        "dev:backend": "cd backend && npm run dev",
+        "dev:frontend": "cd frontend && npm run dev"
+    },
+    "main": "index.js",
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "commonjs"
+}
