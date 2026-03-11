@@ -9,7 +9,15 @@ const config = {
   },
   fullyParallel: false,
   workers: 1,
-  reporter: [['list'], ['html']], // added html reporter
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: 'playwright-report', open: 'never' }],
+    ['allure-playwright', {
+      detail: true,
+      outputFolder: 'allure-results',
+      suiteTitle: true,
+    }],
+  ],
   use: {
     baseURL: process.env.API_BASE_URL || 'http://localhost:5000',
     extraHTTPHeaders: {

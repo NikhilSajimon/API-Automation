@@ -1,10 +1,15 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const fs = require('fs');
 const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '..', '..', '.env') });
 const { loadFlowContext } = require('./flow-context');
 const { buildSystemPrompt, buildUserPrompt } = require('./prompts');
 
-const API_KEY = 'AIzaSyD5MUnTDnoeZqdeX768tfqgyRB3tyPPEPA'; // Replace with your key
+const API_KEY = process.env.GEMINI_API_KEY;
+if (!API_KEY) {
+  console.error('Missing GEMINI_API_KEY in .env (see README or .env template).');
+  process.exit(1);
+}
 
 async function generateTest(scenario) {
   if (!scenario) {

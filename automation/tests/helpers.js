@@ -1,7 +1,8 @@
 const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '..', '..', '.env') });
 const jwt = require(path.resolve(__dirname, '..', '..', 'backend', 'node_modules', 'jsonwebtoken'));
 
-const JWT_SECRET = 'flight-booking-secret-key-2026';
+const JWT_SECRET = process.env.JWT_SECRET || 'flight-booking-secret-key-2026';
 
 const uniqueSuffix = () => `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 

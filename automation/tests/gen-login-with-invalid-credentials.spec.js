@@ -3,83 +3,143 @@ const { registerUser, bearer, pickFlight, createBooking, payForBooking } = requi
 
 test.describe.configure({ mode: 'serial' });
 
-test.describe('Authentication - Invalid Login Scenarios', () => {
-  test('TC-GEN-001 Login with wrong password', async ({ request }) => {
-    const { email } = await registerUser(request);
+test.describe('Authentication - Login Validation', () => {
+  const testEmail = `login.test.${Date.now()}@example.com`;
+  const testPassword = 'Password123!';
 
-    const loginRes = await request.post('/api/auth/login', {
+  test('TC-GEN-001 Successful login with valid credentials', async ({ request }) => {
+    // Register first to ensure user exists
+    await request.post('/api/auth/register', {
       data: {
-        email: email,
-        password: 'WrongPassword123!'
+        name: 'Login User',
+        email: testEmail,
+        password: testPassword
       }
     });
 
-    expect(loginRes.status()).toBe(401);
-    const body = await loginRes.json();
+    const response = await request.post('/api/auth/login', {
+      data: {
+        email: testEmail,
+        password: testPassword
+      }
+    });
+
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(body).toHaveProperty('token');
+    expect(body.user.email).toBe(testEmail);
+  });
+
+  test('TC-GEN-002 Login with invalid password', async ({ request }) => {
+    const response = await request.post('/api/auth/login', {
+      data: {
+        email: testEmail,
+        password: 'WrongPassword'
+      }
+    });
+
+    expect(response.status()).toBe(401);
+    const body = await response.json();
     expect(body.message).toBe('Invalid credentials');
   });
 
-  test('TC-GEN-002 Login with non-existent email', async ({ request }) => {
-    const loginRes = await request.post('/api/auth/login', {
+  test('TC-GEN-003 Login with unregistered email', async ({ request }) => {
+    const response = await request.post('/api/auth/login', {
       data: {
-        email: 'doesnotexist_99@example.com',
-        password: 'AnyPassword123!'
+        email: 'nonexistent@example.com',
+        password: testPassword
       }
     });
 
-    expect(loginRes.status()).toBe(401);
-    const body = await loginRes.json();
+    expect(response.status()).toBe(401);
+    const body = await response.json();
     expect(body.message).toBe('Invalid credentials');
   });
 
-  test('TC-GEN-003 Login with missing email field', async ({ request }) => {
-    const loginRes = await request.post('/api/auth/login', {
+  test('TC-GEN-004 Login with missing email field', async ({ request }) => {
+    const response = await request.post('/api/auth/login', {
       data: {
-        password: 'AnyPassword123!'
+        password: testPassword
       }
     });
 
-    expect(loginRes.status()).toBe(400);
-    const body = await loginRes.json();
-    expect(body.message).toBe('Missing credentials');
+    expect(response.status()).toBe(400);
+    const body = await response.json();
+    expect(body.message).toBe('Email and password required');
   });
 
-  test('TC-GEN-004 Login with missing password field', async ({ request }) => {
-    const loginRes = await request.post('/api/auth/login', {
+  test('TC-GEN-005 Login with missing password field', async ({ request }) => {
+    const response = await request.post('/api/auth/login', {
       data: {
-        email: 'test@example.com'
+        email: testEmail
       }
     });
 
-    expect(loginRes.status()).toBe(400);
-    const body = await loginRes.json();
-    expect(body.message).toBe('Missing credentials');
+    expect(response.status()).toBe(400);
+    const body = await response.json();
+    expect(body.message).toBe('Email and password required');
   });
 
-  test('TC-GEN-005 Login with empty request body', async ({ request }) => {
-    const loginRes = await request.post('/api/auth/login', {
-      data: {}
-    });
-
-    expect(loginRes.status()).toBe(400);
-    const body = await loginRes.json();
-    expect(body.message).toBe('Missing credentials');
-  });
-
-  test('TC-GEN-006 Verify successful login with valid credentials', async ({ request }) => {
-    const password = 'CorrectPassword123!';
-    const { email } = await registerUser(request, password);
-
-    const loginRes = await request.post('/api/auth/login', {
+  test('TC-GEN-006 Login with empty strings', async ({ request }) => {
+    const response = await request.post('/api/auth/login', {
       data: {
-        email: email,
-        password: password
+        email: '',
+        password: ''
       }
     });
 
-    expect(loginRes.status()).toBe(200);
-    const body = await loginRes.json();
-    expect(body.token).toBeDefined();
-    expect(body.user.email).toBe(email);
+    expect(response.status()).toBe(400);
+    const body = await response.json();
+    expect(body.message).toBe('Email and password required');
+  });
+});
+
+test.describe('Authentication - Profile Access', () => {
+  test('TC-GEN-007 Access protected profile without token', async ({ request }) => {
+    const response = await request.get('/api/auth/me');
+    
+    expect(response.status()).toBe(401);
+    const body = await response.json();
+    expect(body.message).toBe('Unauthorized');
+  });
+
+  test('TC-GEN-008 Access protected profile with invalid token', async ({ request }) => {
+    const response = await request.get('/api/auth/me', {
+      headers: bearer('invalid-token-format')
+    });
+    
+    expect(response.status()).toBe(401);
+    const body = await response.json();
+    expect(body.message).toBe('Invalid or expired token');
+  });
+});
+
+test.describe('Authentication - Registration Conflicts', () => {
+  test('TC-GEN-009 Register with already existing email', async ({ request }) => {
+    const email = `duplicate.${Date.now()}@example.com`;
+    
+    // First registration
+    await request.post('/api/auth/register', {
+      data: { name: 'First User', email, password: 'password123' }
+    });
+
+    // Second registration with same email
+    const response = await request.post('/api/auth/register', {
+      data: { name: 'Second User', email, password: 'password456' }
+    });
+
+    expect(response.status()).toBe(409);
+    const body = await response.json();
+    expect(body.message).toBe('Email already registered');
+  });
+
+  test('TC-GEN-010 Register with missing fields', async ({ request }) => {
+    const response = await request.post('/api/auth/register', {
+      data: { email: 'missing-name@example.com', password: 'password123' }
+    });
+
+    expect(response.status()).toBe(400);
+    const body = await response.json();
+    expect(body.message).toBe('All fields are required');
   });
 });

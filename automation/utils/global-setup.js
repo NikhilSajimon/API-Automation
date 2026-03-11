@@ -1,5 +1,6 @@
 const { spawn } = require('child_process');
 const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '..', '..', '.env') });
 
 async function waitForHealth(healthUrl, timeoutMs = 30_000) {
   const start = Date.now();
